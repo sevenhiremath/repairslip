@@ -1,0 +1,30 @@
+name: Clean Compose build
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  fresh-clone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start without keys or a local environment file
+        run: |
+          test ! -f .env
+          docker compose up --build -d --wait --wait-timeout 180
+          curl --fail --silent http://localhost:8000/ | grep -q 'RepairSlip'
+      - name: Run regression tests and real speech intake
+        run: |
+          docker compose exec -T app python -m unittest discover -s tests -v
+          python scripts/check_running.py http://localhost:8000 --state "$RUNNER_TEMP/receipt-state.json"
+      - name: Check the saved receipt after a restart
+        run: |
+          docker compose restart app
+          docker compose up -d --wait --wait-timeout 180
+          python scripts/check_running.py http://localhost:8000 --state "$RUNNER_TEMP/receipt-state.json" --after-restart
+      - name: Show service status on failure
+        if: failure()
+        run: docker compose logs --tail 100 app
+      - name: Stop the test stack
+        if: always()
+        run: docker compose down
