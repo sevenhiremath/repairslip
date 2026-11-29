@@ -1,0 +1,23 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_PATH: /data/repairslip.db
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      ASR_MODEL: ${ASR_MODEL:-saaras:v4}
+      EXTRACTOR_MODEL: ${EXTRACTOR_MODEL:-sarvam-105b}
+      APP_PASSWORD: ${APP_PASSWORD:-}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      ALLOWED_HOSTS: "${ALLOWED_HOSTS:-*}"
+      COUNTER_SCOPE: ${COUNTER_SCOPE:-browser}
+    volumes:
+      - repairslip_data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+volumes:
+  repairslip_data:
